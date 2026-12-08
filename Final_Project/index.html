@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>N97141140 期末專案 - 個人安全裝備偵測</title>
+    <style>
+        body { 
+            font-family: Arial, sans-serif; 
+            text-align: center; 
+            margin-top: 50px; 
+            background-color: #f4f4f4;
+        }
+        .container { 
+            max-width: 600px; 
+            margin: 0 auto; 
+            background: white; 
+            padding: 30px; 
+            border-radius: 8px; 
+            box-shadow: 0 0 10px rgba(0,0,0,0.1); 
+            border: 2px solid #007BFF; 
+        }
+        #result-text { 
+            font-size: 24px; 
+            font-weight: bold; 
+            margin: 20px 0; 
+            line-height: 1.6;
+        }
+        .status-pass { color: #28a745; }   /* 合格顯示綠色 */
+        .status-fail { color: #dc3545; }   /* 不合格顯示紅色 */
+        img { max-width: 100%; height: auto; margin-top: 15px; border-radius: 4px; }
+        button { padding: 10px 20px; font-size: 16px; background-color: #007BFF; color: white; border: none; cursor: pointer; border-radius: 4px;}
+        button:hover { background-color: #0056b3; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2>N97141140 期末專案 - YOLO26n 安全裝備偵測</h2>
+        
+        <form id="upload-form">
+            <input type="file" id="file-input" accept="image/*" required><br><br>
+            <button type="submit">開始偵測</button>
+        </form>
+
+        <div id="loading" style="display:none; margin: 20px;">偵測中，請稍候...</div>
+        <div id="result-text"></div>
+        <img id="result-img" src="" style="display:none;">
+    </div>
+
+    <script>
+        document.getElementById('upload-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            let fileInput = document.getElementById('file-input');
+            if (fileInput.files.length === 0) {
+                alert('請先選擇圖片檔案！');
+                return;
+            }
+
+            let formData = new FormData();
+            formData.append('file', fileInput.files[0]); 
+
+            document.getElementById('loading').style.display = 'block';
+            document.getElementById('result-text').innerHTML = '';
+            document.getElementById('result-img').style.display = 'none';
+
+            fetch('/upload', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error('伺服器偵測失敗或回應錯誤');
+                }
+                return response.json();
+            })
+            .then(data => {
+                document.getElementById('loading').style.display = 'none';
+                let resultDiv = document.getElementById('result-text');
+
+                if (data.error) {
+                    resultDiv.innerHTML = `<span class="status-fail">錯誤: ${data.error}</span>`;
+                } else {
+                    // 顯示 4 種狀態（合格 / 無安全帽 / 無反光背心 / 無安全帽+反光背心）
+                    let htmlContent = data.statuses.map(status => {
+                        let isPass = status.endsWith('合格');
+                        let colorClass = isPass ? 'status-pass' : 'status-fail';
+                        return `<div class="${colorClass}">偵測結果：${status}</div>`;
+                    }).join('');
+                    
+                    resultDiv.innerHTML = htmlContent;
+
+                    let imgElement = document.getElementById('result-img');
+                    imgElement.src = data.img_url + '?t=' + new Date().getTime(); 
+                    imgElement.style.display = 'block';
+                }
+            })
+            .catch(error => {
+                document.getElementById('loading').style.display = 'none';
+                document.getElementById('result-text').innerHTML = '<span class="status-fail">連線或偵測程序執行失敗。</span>';
+            });
+        });
+    </script>
+</body>
+</html>
