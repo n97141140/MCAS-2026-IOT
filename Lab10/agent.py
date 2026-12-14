@@ -25,8 +25,8 @@ from google.genai import errors, types
 # 設定：填入實際接線的腳位（BOARD 編號，同 Lab3）
 # 腳位為 None 時為模擬模式，只印出動作
 # ============================================================
-LED_PIN = None      # 例如 11
-BUZZER_PIN = None   # 例如 12
+LED_PIN = 11      # 例如 11
+BUZZER_PIN = 13   # 例如 12
 MODEL = "gemini-3.5-flash-lite"
 
 SYSTEM_INSTRUCTION = """你是控制樹莓派的助理，用繁體中文簡短回答。
@@ -59,6 +59,10 @@ def log(text):
 # 工具：每個工具都是一般的 Python 函式
 # Gemini 依函式名稱、參數型別、docstring 判斷何時使用
 # ============================================================
+
+
+
+
 def set_led(on: bool) -> dict:
     """打開或關閉 LED 燈。on=True 開燈，on=False 關燈。"""
     log(f"set_led(on={on})")
@@ -137,7 +141,59 @@ def get_weather(city: str) -> dict:
 
 # Lab10-2：新增的工具加入這個清單
 #          控制 GPIO 的程式放在 if not SIMULATE: 裡面（模擬模式時跳過）
-TOOLS = [set_led, beep, morse, get_pi_status, get_weather]
+def blink_led(times: int) -> dict:
+    """讓 LED 閃爍。times 是要閃幾次（1～10）。"""
+    times = max(1, min(int(times), 10))       # 限制 1～10 次
+    log(f"blink_led(times={times})")
+    for _ in range(times):
+        if not SIMULATE:                      # 模擬模式跳過 GPIO
+            GPIO.output(LED_PIN, GPIO.HIGH); time.sleep(0.3)
+            GPIO.output(LED_PIN, GPIO.LOW);  time.sleep(0.3)
+    return {"blinked": times}
+
+NOTES = {
+    "C4": 262, "D4": 294, "E4": 330, "F4": 349, "G4": 392, "A4": 440, "B4": 494,
+    "C5": 523, "D5": 587, "E5": 659, "F5": 698, "G5": 784, "A5": 880, "B5": 988,
+    "1": 262, "2": 294, "3": 330, "4": 349, "5": 392, "6": 440, "7": 494, "0": 0, "R": 0
+}
+
+
+def play_melody(notes: str, tempo: float = 0.3) -> dict:
+    """用蜂鳴器播放一段旋律。
+    用空白分隔的音符字串，例如 'C4 C4 G4 G4 A4 A4 G4' 
+    """
+    tempo = max(0.1, min(float(tempo), 1.0))
+    note_list = notes.upper().split()
+    log(f"play_melody(notes={note_list}, tempo={tempo})")
+
+    played = []
+    for n in note_list:
+        if n not in NOTES:
+            continue
+        freq = NOTES[n]
+        played.append(n)
+        if freq == 0:
+            if not SIMULATE:
+                buzzer_pwm.stop()
+            time.sleep(tempo)
+        else:
+            if not SIMULATE:
+                buzzer_pwm.ChangeFrequency(freq)
+                buzzer_pwm.start(50)
+            time.sleep(tempo * 0.85)  # 85% 發聲，保留 15% 斷音讓同音符更分明
+            if not SIMULATE:
+                buzzer_pwm.stop()
+            time.sleep(tempo * 0.15)
+
+    if not SIMULATE:
+        buzzer_pwm.ChangeFrequency(523)
+
+    return {"played": played, "tempo": tempo}
+
+
+TOOLS = [set_led, beep, morse, get_pi_status, blink_led, play_melody]
+
+#TOOLS = [set_led, beep, morse, get_pi_status, get_weather]
 
 
 # ============================================================
